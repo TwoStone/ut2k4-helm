@@ -1,0 +1,105 @@
+replicaCount: 1
+
+image:
+  repository: lacledeslan/gamesvr-ut2004
+  tag: latest
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+# UT2004 server launch settings
+server:
+  # Map to load on startup (e.g. DM-Gael, DM-Rankin, CTF-FaceClassic, ONS-Torlan)
+  map: "DM-Rankin"
+  # Game type class
+  # Common types:
+  #   XGame.xDeathMatch        - Deathmatch
+  #   XGame.xTeamGame          - Team Deathmatch
+  #   XGame.xCTFGame           - Capture the Flag
+  #   Onslaught.ONSOnslaughtGame - Onslaught
+  #   XGame.xDoubleDom         - Double Domination
+  #   XGame.xBombingRun        - Bombing Run
+  gameType: "XGame.xDeathMatch"
+  # Additional ucc-bin command line arguments
+  extraArgs: "-nohomedir -lanplay"
+  # Server name shown in server browser
+  serverName: "UT2004 Kubernetes Server"
+  # Admin password for remote admin
+  adminPassword: ""
+  # Game password (empty = public)
+  gamePassword: ""
+  # Max players
+  maxPlayers: 16
+
+# UT2004 built-in web admin interface (TCP HTTP)
+# Accessible at http://<host>:<port>/ServerAdmin
+webAdmin:
+  enabled: true
+  # Port the UT2004 web admin listens on inside the container
+  port: 8075
+
+# Network ports — UT2004 uses UDP for game traffic and queries
+ports:
+  game: 7777
+  query: 7778
+
+# Service for UDP game/query traffic — exposed via AWS Network Load Balancer
+service:
+  type: LoadBalancer
+  annotations:
+    # AWS NLB (Layer 4, supports UDP)
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    # Cross-zone for better availability
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+
+# external-dns: automatically create a DNS record for the NLB
+# Requires external-dns running in the cluster (https://github.com/kubernetes-sigs/external-dns)
+externalDns:
+  enabled: true
+  # The DNS hostname to register for the game server NLB
+  hostname: "ut2004.example.com"
+  # TTL for the DNS record (seconds)
+  ttl: 300
+
+# Ingress for the web admin interface (HTTP/TCP)
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+    # Example for ALB ingress controller:
+    # kubernetes.io/ingress.class: alb
+    # alb.ingress.kubernetes.io/scheme: internet-facing
+    # Example for nginx ingress controller:
+    # kubernetes.io/ingress.class: nginx
+  hosts:
+    - host: ut2004.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: ut2004-tls
+  #    hosts:
+  #      - ut2004.example.com
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 1Gi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Optional: persist server config across restarts
+persistence:
+  enabled: false
+  storageClass: ""
+  size: 1Gi
+  accessMode: ReadWriteOnce

@@ -1,0 +1,47 @@
+# UDP game/query traffic — exposed via LoadBalancer (AWS NLB)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ut2004-server.fullname" . }}
+  labels:
+    {{- include "ut2004-server.labels" . | nindent 4 }}
+  annotations:
+    {{- with .Values.service.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if .Values.externalDns.enabled }}
+    external-dns.alpha.kubernetes.io/hostname: {{ .Values.externalDns.hostname | quote }}
+    external-dns.alpha.kubernetes.io/ttl: {{ .Values.externalDns.ttl | quote }}
+    {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "ut2004-server.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: game
+      port: {{ .Values.ports.game }}
+      targetPort: game
+      protocol: UDP
+    - name: query
+      port: {{ .Values.ports.query }}
+      targetPort: query
+      protocol: UDP
+{{- if .Values.webAdmin.enabled }}
+---
+# ClusterIP service for web admin — backend for Ingress
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ut2004-server.fullname" . }}-web
+  labels:
+    {{- include "ut2004-server.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ut2004-server.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: web-admin
+      port: {{ .Values.webAdmin.port }}
+      targetPort: web-admin
+      protocol: TCP
+{{- end }}

@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ut2004-server.fullname" . }}
+  labels:
+    {{- include "ut2004-server.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # Game servers should not have multiple instances fighting over the same port
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ut2004-server.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ut2004-server.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: ut2004
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # ucc-bin runs from WORKDIR /app/System/
+          command:
+            - "./ucc-bin"
+          args:
+            - "server"
+            - "{{ .Values.server.map }}?game={{ .Values.server.gameType }}?MaxPlayers={{ .Values.server.maxPlayers }}"
+            {{- if .Values.server.gamePassword }}
+            - "?GamePassword={{ .Values.server.gamePassword }}"
+            {{- end }}
+            {{- range (splitList " " .Values.server.extraArgs) }}
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: game
+              containerPort: {{ .Values.ports.game }}
+              protocol: UDP
+            - name: query
+              containerPort: {{ .Values.ports.query }}
+              protocol: UDP
+            {{- if .Values.webAdmin.enabled }}
+            - name: web-admin
+              containerPort: {{ .Values.webAdmin.port }}
+              protocol: TCP
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            - name: server-data
+              mountPath: /app/System
+              subPath: System
+          {{- end }}
+          # UT2004 doesn't have a health endpoint; use process check
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - "pgrep -x ucc-bin"
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          startupProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - "pgrep -x ucc-bin"
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 12
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        - name: server-data
+          persistentVolumeClaim:
+            claimName: {{ include "ut2004-server.fullname" . }}
+      {{- end }}

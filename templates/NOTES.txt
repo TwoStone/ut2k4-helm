@@ -1,0 +1,41 @@
+UT2004 dedicated server has been deployed!
+
+Server: {{ .Values.server.map }} ({{ .Values.server.gameType }})
+Max Players: {{ .Values.server.maxPlayers }}
+
+=== Game Server (UDP) ===
+{{- if eq .Values.service.type "NodePort" }}
+
+To find the assigned NodePort:
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "ut2004-server.fullname" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo "Connect to: $NODE_IP:$NODE_PORT"
+{{- end }}
+
+{{- if eq .Values.service.type "LoadBalancer" }}
+
+Game traffic is exposed via LoadBalancer (NLB).
+To find the external hostname:
+  kubectl get svc --namespace {{ .Release.Namespace }} {{ include "ut2004-server.fullname" . }} \
+    -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+
+Ports: {{ .Values.ports.game }}/UDP (game), {{ .Values.ports.query }}/UDP (query)
+{{- end }}
+
+{{- if and .Values.webAdmin.enabled .Values.ingress.enabled }}
+
+=== Web Admin (HTTP) ===
+
+Web admin is available via Ingress:
+{{- range .Values.ingress.hosts }}
+  http://{{ .host }}/ServerAdmin
+{{- end }}
+{{- if .Values.ingress.tls }}
+{{- range .Values.ingress.hosts }}
+  https://{{ .host }}/ServerAdmin
+{{- end }}
+{{- end }}
+{{- end }}
+
+To check server logs:
+  kubectl logs --namespace {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -f

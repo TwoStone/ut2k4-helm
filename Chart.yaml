@@ -1,0 +1,13 @@
+apiVersion: v2
+name: ut2004-server
+description: A Helm chart for deploying an Unreal Tournament 2004 dedicated server
+type: application
+version: 0.1.0
+appVersion: "3369"
+keywords:
+  - ut2004
+  - unreal-tournament
+  - game-server
+  - dedicated-server
+maintainers:
+  - name: nwalter
