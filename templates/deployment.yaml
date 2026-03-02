@@ -33,18 +33,27 @@ spec:
         - name: ut2004
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # ucc-bin runs from WORKDIR /app/System/
+          # Shell wrapper to conditionally append GamePassword from Secret
           command:
-            - "./ucc-bin"
-          args:
-            - "server"
-            - "{{ .Values.server.map }}?game={{ .Values.server.gameType }}?MaxPlayers={{ .Values.server.maxPlayers }}"
-            {{- if .Values.server.gamePassword }}
-            - "?GamePassword={{ .Values.server.gamePassword }}"
-            {{- end }}
-            {{- range (splitList " " .Values.server.extraArgs) }}
-            - {{ . | quote }}
-            {{- end }}
+            - "/bin/bash"
+            - "-c"
+            - |
+              ARGS="{{ .Values.server.map }}?game={{ .Values.server.gameType }}?MaxPlayers={{ .Values.server.maxPlayers }}"
+              if [ -n "$GAME_PASSWORD" ]; then
+                ARGS="${ARGS}?GamePassword=${GAME_PASSWORD}"
+              fi
+              exec ./ucc-bin server "$ARGS" {{ .Values.server.extraArgs }}
+          env:
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ut2004-server.secretName" . }}
+                  key: admin-password
+            - name: GAME_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ut2004-server.secretName" . }}
+                  key: game-password
           ports:
             - name: game
               containerPort: {{ .Values.ports.game }}

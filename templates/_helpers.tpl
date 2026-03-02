@@ -45,3 +45,15 @@ Selector labels
 app.kubernetes.io/name: {{ include "ut2004-server.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Name of the Secret to use for server passwords.
+Uses existingSecret if set, otherwise the auto-generated secret name.
+*/}}
+{{- define "ut2004-server.secretName" -}}
+{{- if .Values.secrets.existingSecret }}
+{{- .Values.secrets.existingSecret }}
+{{- else }}
+{{- include "ut2004-server.fullname" . }}
+{{- end }}
+{{- end }}

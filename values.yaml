@@ -25,12 +25,20 @@ server:
   extraArgs: "-nohomedir -lanplay"
   # Server name shown in server browser
   serverName: "UT2004 Kubernetes Server"
-  # Admin password for remote admin
-  adminPassword: ""
-  # Game password (empty = public)
-  gamePassword: ""
   # Max players
   maxPlayers: 16
+
+# Secrets for server passwords
+# If existingSecret is set, passwords are read from that Secret.
+# Otherwise a Secret is auto-created from the values below.
+# The Secret must contain keys: admin-password, game-password
+secrets:
+  # Use an existing Kubernetes Secret instead of creating one
+  existingSecret: ""
+  # Admin password for remote admin / web admin (used when existingSecret is empty)
+  adminPassword: ""
+  # Game password — empty means public server (used when existingSecret is empty)
+  gamePassword: ""
 
 # UT2004 built-in web admin interface (TCP HTTP)
 # Accessible at http://<host>:<port>/ServerAdmin
